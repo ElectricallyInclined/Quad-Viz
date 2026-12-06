@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildFacility, bayCenterZ } from './facility.js';
 import { buildDrone, groundHeight } from './drone.js';
 import { aircraftAngles, backflip, compileFlight, maxFlightTime, maxKeyframes, readFlight, readFlightCsv, setAircraftOrientation, writeFlightCsv } from './flights.js';
+import { createOverlay } from './overlay.js';
 import { readTelemetry } from './telemetry.js';
 
 const flightStorageKey = 'range-flight-sequences-v1';
@@ -158,6 +159,15 @@ function start() {
   const flightDelete = select('#flight-delete');
   const flightStatus = select('#flight-status');
   const flightFile = select('#flight-file');
+  const overlaySelect = select('#overlay-select');
+  const overlayFile = select('#overlay-file');
+  const overlayVisible = select('#overlay-visible');
+  const overlayColor = select('#overlay-color');
+  const overlayOpacity = select('#overlay-opacity');
+  const comparison = select('#comparison');
+  const comparisonDelta = select('#comparison-delta');
+  let overlayFlight = null;
+  let overlay = null;
   const keyframeTime = select('#keyframe-time');
   const keyframeAction = select('#keyframe-action');
   const keyframeActionIcon = keyframeAction.firstElementChild;
@@ -194,6 +204,50 @@ function start() {
     controls.update();
   }
 
+  function updateOverlay() {
+    if (!overlay) return;
+    const enabled = Boolean(overlayFlight && overlayVisible.checked && !manualPose && !liveSocket);
+    comparison.hidden = !enabled;
+    overlay.root.visible = enabled && overlay.sample(elapsed);
+    if (!enabled) return;
+    if (!overlay.root.visible) {
+      comparisonDelta.textContent = 'Outside overlay time range';
+      return;
+    }
+    const distance = root.position.distanceTo(overlay.root.position);
+    const angle = THREE.MathUtils.radToDeg(root.quaternion.angleTo(overlay.root.quaternion));
+    comparisonDelta.textContent = `Separation ${distance.toFixed(3)} m · ${angle.toFixed(2)}°`;
+  }
+
+  function styleOverlay() {
+    select('#overlay-percent').value = overlayOpacity.value + '%';
+    comparison.style.setProperty('--overlay-color', overlayColor.value);
+    overlay?.style(overlayColor.value, overlayOpacity.valueAsNumber / 100);
+    updateOverlay();
+  }
+
+  function chooseOverlay(flight) {
+    overlayFlight = flight;
+    overlaySelect.value = flight ? String(flights.indexOf(flight)) : '';
+    select('#overlay-settings').hidden = !flight;
+    if (flight) {
+      overlay ??= createOverlay(scene);
+      overlay.load(flight);
+      overlayVisible.checked = true;
+      const frames = flight.keyframes;
+      select('#comparison-name').textContent = 'Overlay · ' + flight.name;
+      select('#overlay-window').textContent =
+        `Overlay data from ${frames[0].time.toFixed(3)} to ${frames.at(-1).time.toFixed(3)} s. The primary flight sets the timeline. Video includes the visible overlay.`;
+    }
+    styleOverlay();
+  }
+
+  overlaySelect.addEventListener('change', () =>
+    chooseOverlay(overlaySelect.value === '' ? null : flights[Number(overlaySelect.value)]));
+  overlayVisible.addEventListener('change', updateOverlay);
+  overlayColor.addEventListener('input', styleOverlay);
+  overlayOpacity.addEventListener('input', styleOverlay);
+
   function updateDrone() {
     const [x, y, z] = sampleFlight(elapsed, root.quaternion);
     root.position.set(y, groundHeight + z, x);
@@ -220,6 +274,7 @@ function start() {
   }
 
   function updatePositionReadout() {
+    updateOverlay();
     const [x, y, z] = rangePosition();
     const [roll, pitch, yaw] = livePose?.orientation ?? (manualPose ? manualAngles : aircraftAngles(root.quaternion));
     timeReadout.textContent = formatReadout('TIME', (livePose?.time ?? elapsed).toFixed(2), 'S');
@@ -309,6 +364,7 @@ function start() {
     seekFlight(elapsed);
     updateRotors(0);
     liveSocket = socket;
+    updateOverlay();
     videoButton.disabled = true;
     liveUrl.disabled = reset.disabled = play.disabled = editor.inert = timeline.hidden = true;
     liveConnect.textContent = 'Disconnect';
@@ -363,6 +419,9 @@ function start() {
       return option;
     }));
     flightSelect.value = flights.indexOf(activeFlight);
+    overlaySelect.replaceChildren(new Option('None', ''), ...flights.flatMap((flight, index) =>
+      flight === activeFlight ? [] : [new Option(flight.name, String(index))]));
+    overlaySelect.value = overlayFlight ? String(flights.indexOf(overlayFlight)) : '';
     flightDelete.disabled = activeFlight === flights[0];
     keyframeRows.replaceChildren(...activeFlight.keyframes.map(frame => {
       const row = document.createElement('tr');
@@ -411,6 +470,7 @@ function start() {
   }
 
   function selectFlight(flight) {
+    if (overlayFlight === flight) chooseOverlay(null);
     activeFlight = flight;
     refreshFlight();
     keyframeTime.value = Math.min(maxFlightTime, duration + 1);
@@ -531,23 +591,31 @@ function start() {
     seekFlight(editingKeyframe.time);
   });
   select('#flight-import').addEventListener('click', () => flightFile.click());
-  flightFile.addEventListener('change', async () => {
-    const file = flightFile.files[0];
-    flightFile.value = '';
+  select('#overlay-import').addEventListener('click', () => overlayFile.click());
+  flightFile.addEventListener('change', () => importFlight(flightFile, false));
+  overlayFile.addEventListener('change', () => importFlight(overlayFile, true));
+  async function importFlight(input, asOverlay) {
+    const file = input.files[0];
+    input.value = '';
     if (!file) return;
     try {
       if (file.size > 1024 * 1024) throw new Error('Choose a flight CSV file under 1 MB.');
       const name = file.name.replace(/\.csv$/i, '').trim().slice(0, 80) || 'Imported flight';
       const flight = readFlightCsv(await file.text(), name);
-      if (liveSocket) return;
+      if (liveSocket || videoExport) return;
       flight.name = uniqueFlightName(flight.name);
       flights.push(flight);
-      selectFlight(flight);
+      if (asOverlay) {
+        renderFlightEditor();
+        chooseOverlay(flight);
+      } else {
+        selectFlight(flight);
+      }
       saveFlights(`Imported ${flight.name}.`);
     } catch (cause) {
       flightStatus.textContent = `Import failed. ${cause.message}`;
     }
-  });
+  }
   select('#flight-export').addEventListener('click', () => {
     const blob = new Blob([writeFlightCsv(activeFlight)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

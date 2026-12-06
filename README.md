@@ -74,6 +74,15 @@ The **Flights** menu has icons for New, Duplicate, Import, Export, and Delete. H
 
 Custom and imported flights are saved in browser storage when available. Use **Export** to keep a portable copy. You can delete custom flights from the selector. The built-in **Backflip** restores its original keyframes on page refresh, so duplicate it to keep edits.
 
+## Compare two flights
+
+1. In **Flights**, select or import the primary flight. It controls the timeline, camera follow, pose editor and CSV export.
+2. Click **Add overlay CSV** or choose an existing flight under **Overlay**. Both recordings must use the same coordinate frame and time origin. Each is interpolated at its own timestamps.
+3. Run or scrub the flight. The second drone starts cyan at 55% opacity. Change its color, make it fully opaque, or toggle **Show**. The upper-right readout gives the 3D distance and shortest attitude difference between the two poses.
+4. Choose **None** to clear the comparison. Imported flights remain available in the flight list when browser storage is available.
+
+Use the longer flight as primary to see its full duration. The overlay disappears outside its recorded time span and during manual pose or live telemetry. **Video** includes the visible comparison drone at the selected color and opacity. The on-screen controls and numerical readout stay out of the MP4.
+
 ## Import and export CSV
 
 Select a flight and click **Export** to download its CSV. Click **Import** to load a CSV into the selector. The imported flight takes its name from the filename.

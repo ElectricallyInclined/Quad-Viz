@@ -176,3 +176,18 @@ button:disabled { opacity: .5; cursor: default; }
   button.primary { min-width: 72px; }
   .controls { padding: 9px; }
 }
+
+.overlay-controls { margin: 9px 0; padding: 9px 0; border-block: 1px solid #cbd0bc3d; }
+.overlay-controls .flight-row:last-child { margin-bottom: 0; }
+.overlay-controls label { display: inline-flex; align-items: center; gap: 4px; }
+.overlay-controls input { margin: 0; accent-color: var(--amber); }
+#overlay-color { width: 30px; height: 26px; padding: 1px; cursor: pointer; }
+#overlay-opacity { flex: 1; min-width: 60px; }
+#overlay-percent { min-width: 4ch; text-align: right; }
+#comparison {
+  margin: 8px 0 0 auto; padding: 7px 9px; width: fit-content; max-width: min(42vw, 290px);
+  border-right: 3px solid var(--overlay-color); background: #101715d9; border-radius: 4px;
+  line-height: 1.6; letter-spacing: .04em;
+}
+#comparison-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#comparison-delta { font-variant-numeric: tabular-nums; }

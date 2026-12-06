@@ -25,6 +25,10 @@ Z        0.00 M
 ROLL     0.00 °
 PITCH    0.00 °
 YAW      0.00 °</span>
+        <div id="comparison" hidden>
+          <span id="comparison-name"></span>
+          <span id="comparison-delta"></span>
+        </div>
       </div>
       <div class="control-dock">
       <section class="controls editor-controls" aria-label="Flight and pose editor">
@@ -42,6 +46,25 @@ YAW      0.00 °</span>
             <input id="flight-file" type="file" accept=".csv,text/csv" hidden>
             <button id="flight-export" type="button" aria-label="Export flight CSV" title="Export flight CSV"><span class="flight-icon icon-transfer icon-upload" aria-hidden="true"></span></button>
             <button id="flight-delete" type="button" aria-label="Delete flight" title="Delete flight" disabled><span class="flight-icon icon-delete" aria-hidden="true"></span></button>
+          </div>
+          <div class="overlay-controls" role="group" aria-label="Flight comparison">
+            <div class="flight-row">
+              <label for="overlay-select">Overlay</label>
+              <select id="overlay-select"><option value="">None</option></select>
+              <button id="overlay-import" type="button">Add overlay CSV</button>
+              <input id="overlay-file" type="file" accept=".csv,text/csv" hidden>
+            </div>
+            <div id="overlay-settings" hidden>
+              <div class="flight-row">
+                <label><input id="overlay-visible" type="checkbox" checked> Show</label>
+                <label for="overlay-color">Color</label>
+                <input id="overlay-color" type="color" value="#00cfff">
+                <label for="overlay-opacity">Opacity</label>
+                <input id="overlay-opacity" type="range" min="5" max="100" step="5" value="55">
+                <output id="overlay-percent" for="overlay-opacity">55%</output>
+              </div>
+              <p class="pose-note" id="overlay-window"></p>
+            </div>
           </div>
           <div class="flight-row">
             <label for="keyframe-time">Keyframe time (s)</label>
